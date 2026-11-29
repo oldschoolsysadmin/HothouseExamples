@@ -29,6 +29,42 @@ If you're not familar with the Daisy Seed or its development environment, check 
 
 The Hothouse is released as [Open Source Hardware](https://oshwa.org/resources/open-source-hardware-definition/) distributed under a [Creative Commons Attribution-ShareAlike 4.0 International license](https://creativecommons.org/licenses/by-sa/4.0/). If you're an avid DIYer familiar with the process of PCB fabrication using gerber, BOM, and CPL/Centroid files, you can find everything you need in the [open-source-pedals repo](https://github.com/clevelandmusicco/open-source-pedals). Whether you buy a retail kit or you get the boards fabricated and source the parts yourself, all the code in the HothouseExamples repo should work.
 
+## Audio I/O and Signal Levels
+
+Hardware facts worth knowing before you set gain staging in any effect. They come from the [open-source schematics](https://github.com/clevelandmusicco/open-source-pedals/tree/HEAD/hothouse), the datasheets linked below and libDaisy; none were measured on a pedal.
+
+### Analog front end
+
+In stereo wiring, left is the jack tip (`in[0]` / `out[0]`) and right is the ring (`in[1]` / `out[1]`).
+
+| | Input | Output |
+|-|-|-|
+| Signal path | 2.2 µF coupling, 1 kΩ series with 1 nF to ground, unity-gain buffer, Daisy | Daisy, 3.3 kΩ / 2.2 nF low-pass (~22 kHz), unity-gain buffer, 100 Ω, 4.7 µF (100 kΩ to ground) |
+| Impedance | ~1 MΩ (2 MΩ bias resistors to +5 V and ground) | ~100 Ω source |
+| Gain | 0 dB | 0 dB in the passband |
+
+The buffers (MCP6024) run from 5 V with a mid-supply bias, so they can swing about ±2.5 V. That exceeds the converters' range: the codec clips first. There is no analog gain control.
+
+### Daisy Seed converters
+
+libDaisy detects the board version and configures whichever codec it carries: AK4556 (original Seed), WM8731 (Seed 1.1) or PCM3060 (Rev 7 / Seed 2 DFM). Defaults are 24-bit at 48 kHz. In the audio callback ±1.0 is digital full scale, and output samples beyond it are hard-clamped.
+
+| Level | Value | Source |
+|-|-|-|
+| Output at 0 dBFS | 1 Vrms | [Daisy Seed datasheet v1.0.5](https://www.electrokit.com/upload/product/41020/41020659/Daisy_Seed_datasheet_v1.0.5.pdf) (predates Rev 7) |
+| Maximum input | 3.6 Vpp, "approx. 1Vrms" | Same datasheet |
+| Rev 7 input full scale | ~3.7 Vpp | **Calculated**: [PCM3060](https://www.ti.com/lit/ds/symlink/pcm3060.pdf) full scale is 0.6 × VCC with a 10 kΩ input, with VCC = 4.5 V and 3.6 kΩ series resistors [as described by Daisy staff](https://community.daisy.audio/t/seed-audio-input-specs-on-data-sheet-rev-7/5987) |
+| Rev 7 output at 0 dBFS | Not confirmed | |
+
+As a working figure, **1.0 in code is about 1.4 to 1.8 V peak at the jack**, and a straight pass-through is close to unity gain ([forum bench test](https://community.daisy.audio/t/not-getting-line-levels-into-out-of-daisy-seed/2495), board version not stated).
+
+### Gain staging for instrument level
+
+* Instrument signals sit well below full scale. As a rule of thumb (it varies with pickups, playing and what feeds the pedal), expect peaks of 0.05 to 1 V, roughly 0.03 to 0.7 in code. 0.2 is a reasonable nominal peak to design around.
+* Scale for nonlinear stages: divide by the nominal level before clipping or waveshaping and multiply by it afterwards. A stage that clips at ±1.0 otherwise puts out full scale, at least 14 dB above a 0.2 peak input.
+* Set envelope follower sensitivity and thresholds relative to the same nominal level.
+* Compare loudness against bypass with the knobs at noon, and keep boosts from running into the hard clamp.
+
 ## Third-Party Support
 
 The Hothouse platform is supported by several popular DSP projects.
